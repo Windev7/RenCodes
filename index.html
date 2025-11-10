@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RenCodes Interpreter</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        /* Custom styles for the console look and feel */
+        @import url('https://fonts.googleapis.com/css2?family=Roboto+Mono:wght@400;700&display=swap');
+        
+        #console-container {
+            transition: background-color 0.3s ease;
+        }
+
+        .code-font {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 0.9rem;
+        }
+        
+        /* Make scrollbar dark and subtle */
+        #output-container::-webkit-scrollbar {
+            width: 8px;
+        }
+        #output-container::-webkit-scrollbar-thumb {
+            background-color: #4a5568; /* Gray-600 */
+            border-radius: 4px;
+        }
+        #output-container::-webkit-scrollbar-track {
+            background-color: #1a202c; /* Gray-900 */
+        }
+    </style>
+</head>
+<body class="bg-gray-900 flex items-center justify-center min-h-screen p-4">
+
+    <!-- Console Container -->
+    <div id="console-container" class="w-full max-w-4xl bg-gray-800 rounded-xl shadow-2xl transition-all duration-300 border-2 border-green-500 overflow-hidden">
+        
+        <!-- Header Bar -->
+        <div class="p-3 bg-gray-900 border-b border-green-500 flex items-center justify-between">
+            <h1 class="text-green-400 font-bold code-font text-sm sm:text-base">RenCodes v1.0 - CMD</h1>
+            <div class="flex space-x-2">
+                <span class="w-3 h-3 bg-red-500 rounded-full"></span>
+                <span class="w-3 h-3 bg-yellow-500 rounded-full"></span>
+                <span class="w-3 h-3 bg-green-500 rounded-full"></span>
+            </div>
+        </div>
+        
+        <!-- Output Area -->
+        <div id="output-container" class="p-4 h-96 overflow-y-auto code-font text-green-300">
+            <!-- Initial welcome message -->
+            <div class="mb-2">
+                <span class="text-green-500">Initializing RenCodes OS...</span>
+            </div>
+            <div class="mb-2">
+                <span class="text-green-500">Ready. Type 'help' for a list of commands.</span>
+            </div>
+        </div>
+
+        <!-- Input Area -->
+        <div class="p-4 border-t border-green-500 flex items-center">
+            <span class="text-green-400 font-bold code-font mr-2">rencode ></span>
+            <input type="text" id="command-input" class="flex-grow bg-transparent border-none focus:outline-none text-green-200 code-font p-0" autofocus autocomplete="off" onkeydown="checkKey(event)">
+        </div>
+
+    </div>
+
+    <script>
+        // Global references
+        const input = document.getElementById('command-input');
+        const output = document.getElementById('output-container');
+        const container = document.getElementById('console-container');
+        let history = [];
+        let historyIndex = -1;
+
+        // --- RenCodes Command Definitions ---
+        const commands = {
+            help: { 
+                desc: "Displays this list of all available RenCodes commands and descriptions.",
+                func: displayHelp
+            },
+            echo: { 
+                desc: "<text> - Prints the provided text string back to the console output.",
+                func: echoText
+            },
+            clear: { 
+                desc: "Clears all previous output from the console history.",
+                func: clearConsole
+            },
+            time: { 
+                desc: "Displays the current local time and date.",
+                func: displayTime
+            },
+            color: { 
+                desc: "<#hex> - Changes the background color of the console. Ex: #223344",
+                func: changeColor
+            },
+            // Add more commands here
+        };
+
+        /**
+         * Appends a new line of text to the console output.
+         * @param {string} text The text to display.
+         * @param {string} className Optional CSS classes for styling.
+         */
+        function writeOutput(text, className = 'text-green-300') {
+            const div = document.createElement('div');
+            div.className = className;
+            div.textContent = text;
+            output.appendChild(div);
+            // Scroll to the bottom
+            output.scrollTop = output.scrollHeight;
+        }
+
+        /**
+         * Displays the result of the command execution.
+         * @param {string} command The raw command string entered by the user.
+         * @param {string} result The processed output text.
+         */
+        function displayResult(command, result) {
+            // 1. Show the command typed by the user
+            writeOutput(`rencode > ${command}`, 'text-green-400 font-bold');
+            
+            // 2. Show the result (can be multiple lines)
+            if (result) {
+                // Split multi-line results and display them
+                result.split('\n').forEach(line => {
+                    writeOutput(line, 'text-green-200 ml-4');
+                });
+            }
+        }
+
+        // --- Command Functions ---
+
+        /**
+         * Implements the 'help' command.
+         */
+        function displayHelp() {
+            let outputText = "--- RenCodes Command List ---\n";
+            for (const cmd in commands) {
+                outputText += `${cmd.padEnd(10, ' ')} : ${commands[cmd].desc}\n`;
+            }
+            outputText += "-----------------------------";
+            return outputText;
+        }
+
+        /**
+         * Implements the 'echo' command.
+         * @param {string} args The arguments following 'echo'.
+         */
+        function echoText(args) {
+            return args.trim() || "Usage: echo <text>";
+        }
+
+        /**
+         * Implements the 'clear' command.
+         */
+        function clearConsole() {
+            // Clear the actual output history (not just printing a blank line)
+            output.innerHTML = '';
+            // Return null so the system doesn't print an extra result line
+            return null;
+        }
+
+        /**
+         * Implements the 'time' command.
+         */
+        function displayTime() {
+            return new Date().toLocaleString();
+        }
+
+        /**
+         * Implements the 'color' command.
+         * @param {string} args The color argument.
+         */
+        function changeColor(args) {
+            const hex = args.trim().toUpperCase();
+            // Basic hex validation (starts with # and 3 or 6 hex digits)
+            if (/^#([0-9A-F]{3}){1,2}$/.test(hex)) {
+                // Update the console container's background color directly
+                container.style.backgroundColor = hex;
+                // Update the border color for contrast
+                const newBorderColor = isLight(hex) ? 'border-gray-900' : 'border-green-500';
+                container.className = container.className.replace(/border-[a-z]+-\d+/g, newBorderColor);
+                return `Console color changed to ${hex}.`;
+            } else {
+                return `Error: Invalid color format. Use #RRGGBB or #RGB.`;
+            }
+        }
+        
+        /**
+         * Simple function to check if a hex color is light or dark (for border contrast)
+         */
+        function isLight(hex) {
+            // Convert hex to R, G, B
+            let r = parseInt(hex.substring(1, 3), 16);
+            let g = parseInt(hex.substring(3, 5), 16);
+            let b = parseInt(hex.substring(5, 7), 16);
+            // Calculate luminance (standard formula)
+            const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+            return luminance > 0.5; // True if light
+        }
+
+
+        // --- Core Interpreter Logic ---
+
+        function handleInput(command) {
+            if (!command) return;
+
+            // 1. Add to history
+            history.unshift(command);
+            historyIndex = -1; // Reset index after new command
+            
+            // 2. Parse command and arguments
+            const parts = command.trim().split(/\s+/);
+            const cmdName = parts[0].toLowerCase();
+            const args = parts.slice(1).join(' ');
+
+            let result = '';
+
+            if (commands[cmdName]) {
+                try {
+                    result = commands[cmdName].func(args);
+                } catch (e) {
+                    result = `Error executing command: ${e.message}`;
+                }
+            } else {
+                result = `Error: Command '${cmdName}' not found. Type 'help' for assistance.`;
+            }
+
+            // 3. Display output
+            displayResult(command, result);
+        }
+
+        function processCommand() {
+            const command = input.value.trim();
+            input.value = ''; // Clear the input field
+            handleInput(command);
+        }
+
+        function checkKey(e) {
+            // Check for Enter key
+            if (e.key === 'Enter') {
+                processCommand();
+            } 
+            // Check for Arrow Up/Down for history navigation
+            else if (e.key === 'ArrowUp') {
+                e.preventDefault(); // Prevent cursor movement
+                if (historyIndex < history.length - 1) {
+                    historyIndex++;
+                    input.value = history[historyIndex];
+                }
+            } 
+            else if (e.key === 'ArrowDown') {
+                e.preventDefault(); // Prevent cursor movement
+                if (historyIndex > 0) {
+                    historyIndex--;
+                    input.value = history[historyIndex];
+                } else if (historyIndex === 0) {
+                    historyIndex = -1;
+                    input.value = ''; // Clear input if at the end of history
+                }
+            }
+        }
+        
+        // Focus the input field when the page loads
+        window.onload = function() {
+            input.focus();
+        };
+
+    </script>
+</body>
+</html>
